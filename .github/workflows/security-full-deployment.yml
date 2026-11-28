@@ -7,20 +7,27 @@ on:
       - security-audit/full-spacebar-deployment
     paths:
       - ".github/workflows/security-full-deployment.yml"
+      - "extra/admin-api/Tests/Spacebar.Tests/Tests/EmbedSsrfTests.cs"
 
 permissions:
   contents: read
 
 jobs:
   nixos-deployment:
-    name: PostgreSQL + Spacebar services + integration suite
+    name: PostgreSQL + Spacebar services + authenticated SSRF test
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
-      - name: Check out audited revision
+      - name: Check out audit branch (application source remains pinned)
         uses: actions/checkout@v7
         with:
-          ref: 7626faeea6856b31810b890d393c2d05e98f2775
+          ref: security-audit/full-spacebar-deployment
+
+      - name: Verify application source revision
+        run: |
+          git diff --quiet 7626faeea6856b31810b890d393c2d05e98f2775 -- src
+          echo "Application source baseline: 7626faeea6856b31810b890d393c2d05e98f2775" >> "$GITHUB_STEP_SUMMARY"
+          echo "Only the integration test and audit workflow are added on this branch." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Install Nix
         uses: cachix/install-nix-action@v31
@@ -39,8 +46,8 @@ jobs:
         run: |
           nix build --accept-flake-config --print-build-logs .#checks.x86_64-linux.spacebar-server-tests
 
-      - name: Record tested source revision
+      - name: Record test scope
+        if: always()
         run: |
-          echo "Audited source revision: 7626faeea6856b31810b890d393c2d05e98f2775" >> "$GITHUB_STEP_SUMMARY"
-          echo "The upstream NixOS integration suite provisions PostgreSQL, starts the Spacebar API/CDN/Gateway services, checks HTTP endpoints and runs the bundled integration test client." >> "$GITHUB_STEP_SUMMARY"
-          echo "This workflow validates full deployment and baseline integration only; it does not yet assert SSRF through an authenticated message-creation request." >> "$GITHUB_STEP_SUMMARY"
+          echo "The integration test creates a synthetic authenticated user and channel, posts a message through the real API, and listens only on 127.0.0.1 for the embed fetch." >> "$GITHUB_STEP_SUMMARY"
+          echo "A passing test demonstrates loopback request triggering through the authenticated message path; it does not establish access to arbitrary internal services or sensitive data." >> "$GITHUB_STEP_SUMMARY"
