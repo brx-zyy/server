@@ -3,6 +3,7 @@ using System.Net.Sockets;
 using System.Text;
 using System.Text.Json.Nodes;
 using System.Net.Http.Json;
+using Spacebar.Sdk.Core;
 using Spacebar.Tests.Abstractions;
 using Spacebar.Tests.Extensions;
 using Spacebar.Tests.Fixtures;
@@ -58,7 +59,7 @@ public class EmbedSsrfTests(ITestOutputHelper testOutputHelper, TestFixture fixt
         });
 
         var url = $"http://127.0.0.1:{port}/spacebar-ssrf-marker";
-        var response = await Assert.HttpSuccess(await _client.ApiHttpClient.PostAsJsonAsync(
+        await Assert.HttpSuccess(await _client.ApiHttpClient.PostAsJsonAsync(
             $"channels/{_channelId}/messages",
             new JsonObject { ["content"] = url },
             cancellationToken: TestContext.Current.CancellationToken));
