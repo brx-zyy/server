@@ -1,0 +1,46 @@
+name: Full Spacebar deployment integration
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - security-audit/full-spacebar-deployment
+    paths:
+      - ".github/workflows/security-full-deployment.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  nixos-deployment:
+    name: PostgreSQL + Spacebar services + integration suite
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Check out audited revision
+        uses: actions/checkout@v7
+        with:
+          ref: 7626faeea6856b31810b890d393c2d05e98f2775
+
+      - name: Install Nix
+        uses: cachix/install-nix-action@v31
+        with:
+          extra_nix_config: |
+            system-features = nixos-test benchmark big-parallel kvm
+            trusted-public-keys = cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY= nix-bincache.rory.gay:663PIW8xxgIImxLcsokODWI2PHFWXvzJEfjX6TaIjxQ=
+            trusted-substituters = https://cache.nixos.org https://nix-bincache.rory.gay
+
+      - name: Verify KVM availability
+        run: |
+          test -c /dev/kvm
+          ls -l /dev/kvm
+
+      - name: Build and run Spacebar NixOS deployment tests
+        run: |
+          nix build --accept-flake-config --print-build-logs .#checks.x86_64-linux.spacebar-server-tests
+
+      - name: Record tested source revision
+        run: |
+          echo "Audited source revision: 7626faeea6856b31810b890d393c2d05e98f2775" >> "$GITHUB_STEP_SUMMARY"
+          echo "The upstream NixOS integration suite provisions PostgreSQL, starts the Spacebar API/CDN/Gateway services, checks HTTP endpoints and runs the bundled integration test client." >> "$GITHUB_STEP_SUMMARY"
+          echo "This workflow validates full deployment and baseline integration only; it does not yet assert SSRF through an authenticated message-creation request." >> "$GITHUB_STEP_SUMMARY"
